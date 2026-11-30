@@ -67,7 +67,23 @@ function photoNode(item) {
   return image;
 }
 
+const rupees = new Intl.NumberFormat("en-IN", {style:"currency", currency:"INR", maximumFractionDigits:2});
+const money = element("section", "hero");
+money.style.cssText = "min-height:0;margin-top:-14px;margin-bottom:28px;background:#e5ead4;color:#292f22";
+const moneyCopy = element("div", "hero-copy");
+moneyCopy.style.paddingBlock = "20px";
+const moneyTitle = element("h2", "", "Collection value");
+const moneyTotal = element("strong");
+moneyTotal.style.cssText = "display:block;font:normal clamp(32px,5vw,52px) Georgia,serif;margin-top:4px";
+const coverage = element("small");
+moneyCopy.append(moneyTitle, moneyTotal, coverage);
+money.append(moneyCopy);
+document.querySelector(".library").before(money);
 function render() {
+  const priced = library.items.filter(item => item.mrp != null && Number.isFinite(item.mrp));
+  money.hidden = page !== "collection";
+  moneyTotal.textContent = priced.length ? rupees.format(priced.reduce((total, item) => total + item.mrp, 0)) : "—";
+  coverage.textContent = "Listed MRP · " + priced.length + " of " + library.items.length + " items priced";
   for (const url of objectUrls) URL.revokeObjectURL(url);
   objectUrls = [];
   const outfits = page === "outfits";
@@ -414,6 +430,13 @@ function openEditor(type, record) {
   field(fields, "Name", "name", record?.name, { full: true, required: true });
   if (isItem) {
     field(fields, "Category", "category", record?.category || (filter === "All" ? "" : filter), { required: true, choices: ["", ...Object.keys(categories)] });
+    const price = field(fields, "MRP (₹)", "mrp", record?.mrp == null ? "" : String(record.mrp));
+    price.type = "number";
+    price.min = "0";
+    price.max = "999999999";
+    price.step = "0.01";
+    const source = field(fields, "Price source URL", "priceSource", record?.priceSource, {full:true,max:2000});
+    source.type = "url";
     field(fields, "Brand", "brand", record?.brand);
     field(fields, "Color", "color", record?.color);
     field(fields, "Size or model", "size", record?.size);
@@ -443,7 +466,10 @@ form.addEventListener("submit", async event => {
   try {
     if (!fields.name) throw new Error("Enter a name.");
     const record = { ...fields, id: state.record?.id || crypto.randomUUID(), updated: Date.now() };
-    if (state.type === "items") Object.assign(record, await state.finishPhoto());
+    if (state.type === "items") {
+      record.mrp = fields.mrp === "" ? null : Number(fields.mrp);
+      Object.assign(record, await state.finishPhoto());
+    }
     else {
       if (!state.itemIds.length) throw new Error("Choose at least one piece.");
       record.itemIds = state.itemIds;
@@ -556,7 +582,9 @@ async function validateBackup(file) {
   const items = data.items.map(input => {
     const item = readRecord(input, {name:120, category:120, brand:120, color:120, size:120, location:120, notes:1000});
     if (!Object.hasOwn(categories, item.category)) throw new Error("This backup contains an unknown category.");
-    return { ...item, original: fromDataUrl(input.original), cutout: fromDataUrl(input.cutout) };
+    const mrp = input.mrp ?? null;
+    if (mrp !== null && (!Number.isFinite(mrp) || mrp < 0 || mrp > 999999999)) throw new Error("Invalid item MRP.");
+    return { ...item, mrp, priceSource: typeof input.priceSource === "string" ? input.priceSource.slice(0,2000) : "", original: fromDataUrl(input.original), cutout: fromDataUrl(input.cutout) };
   });
   for (const item of items) {
     const original = item.original && await decodePhoto(item.original);

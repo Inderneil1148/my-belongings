@@ -1,4 +1,4 @@
-const cacheName = "my-belongings-20319d7c4708ed66";
+const cacheName = "my-belongings-a7c4a98229051b53";
 const assets = ["./", "./index.html", "./style.css", "./app.js", "./store.js", "./cutout.js", "./manifest.webmanifest", "./icon.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)));
